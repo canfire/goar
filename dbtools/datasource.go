@@ -1,0 +1,115 @@
+package dbtools
+
+import (
+	"fmt"
+	"net/url"
+	"strings"
+	"sync"
+
+	"github.com/canfire/goar/logs"
+	"gorm.io/driver/mysql"
+	"gorm.io/driver/sqlite"
+	"gorm.io/gorm"
+)
+
+var (
+	dbs       = map[string]*gorm.DB{}
+	dbsLocker sync.RWMutex
+)
+
+func InitDBConn(name, dburl string) (*gorm.DB, error) {
+	dsn, err := url.Parse(dburl)
+	if err != nil {
+		logs.Errorf("[init-db] parse dburl(%s) failed, %s", dburl, err)
+		return nil, err
+	}
+	var db *gorm.DB
+	switch dsn.Scheme {
+	case "mysql":
+		uri, err := NormalizeMySQL(dsn)
+		if err != nil {
+			return nil, err
+		}
+		db, err = gorm.Open(mysql.Open(uri), &gorm.Config{CreateBatchSize: 200})
+	case "sqlite", "sqlite3":
+		dbPath := strings.TrimPrefix(dsn.Path, "/")
+		if dbPath == "" {
+			dbPath = ":memory:"
+		}
+		db, err = gorm.Open(sqlite.Open(dbPath), &gorm.Config{CreateBatchSize: 200})
+	default:
+		return nil, fmt.Errorf("unsupported db scheme %s", dsn.Scheme)
+	}
+	if err != nil {
+		logs.Errorf("[init-db] open %s(%s) failed, %s", dsn.Scheme, name, err)
+		return nil, err
+	}
+	logs.Infof("[init-db] open %s(%s) success", dsn.Scheme, name)
+
+	if name == "" {
+		name = "default"
+	}
+	dbsLocker.Lock()
+	dbs[name] = db
+	dbsLocker.Unlock()
+	return db, nil
+}
+
+func InitMutilDBConn(dburls map[string]string) error {
+	for name, dburl := range dburls {
+		logs.Infof("[init-db] init db(%s) %s", name, dburl)
+		db, err := InitDBConn(name, dburl)
+		if err != nil {
+			return err
+		}
+		db.Logger = logs.GetGorm("gorm")
+	}
+	return nil
+}
+
+func RegistryDB(name string, db *gorm.DB) {
+	dbsLocker.Lock()
+	defer dbsLocker.Unlock()
+	if _, ok := dbs[name]; ok {
+		logs.Errorf("[init-db] db %s is already exist", name)
+		return
+	}
+	dbs[name] = db
+	logs.Infof("[init-db] registry db %s success", name)
+}
+
+func DB(name string) *gorm.DB {
+	dbsLocker.RLock()
+	db, ok := dbs[name]
+	dbsLocker.RUnlock()
+	if !ok {
+		panic(fmt.Errorf("db %s is nil", name))
+	}
+	return db
+}
+
+func DBExists(name string) bool {
+	dbsLocker.RLock()
+	defer dbsLocker.RUnlock()
+	_, ok := dbs[name]
+	return ok
+}
+
+func Std() *gorm.DB  { return DB("default") }
+func Core() *gorm.DB { return DB("core") }
+
+func NormalizeMySQL(u *url.URL) (string, error) {
+	user := u.User.Username()
+	pass, _ := u.User.Password()
+	host := u.Hostname()
+	port := u.Port()
+	if port == "" {
+		port = "3306"
+	}
+	db := strings.TrimPrefix(u.Path, "/")
+	query := u.RawQuery
+	if query != "" {
+		query = "?" + query
+	}
+	return fmt.Sprintf("%s:%s@tcp(%s:%s)/%s%s", user, pass, host, port, db, query), nil
+}

@@ -1,0 +1,50 @@
+package server
+
+import (
+	"github.com/gin-gonic/gin"
+	"github.com/canfire/goar/apis/runtime/auth"
+	"github.com/canfire/goar/apis/constants"
+)
+
+type authInjectors struct {
+	injectors       map[string]auth.InjectorFunc
+	defaultInjector auth.InjectorFunc
+}
+
+func (ai *authInjectors) AuthInject(issuer string, injector auth.InjectorFunc) {
+	ai.injectors[issuer] = injector
+}
+
+func (ai *authInjectors) Default(injector auth.InjectorFunc) {
+	ai.defaultInjector = injector
+}
+
+func (ai *authInjectors) Inject(ctx *gin.Context) {
+	val, ok := ctx.Get(constants.CtxKeyLoginStatus)
+	if !ok {
+		ctx.Next()
+		return
+	}
+	ls, ok := val.(*auth.LoginStatus)
+	if !ok || ls.State != auth.StateSucc {
+		ctx.Next()
+		return
+	}
+
+	var injector auth.InjectorFunc
+	if ls.Claim != nil && ls.Claim.Issuer != "" {
+		injector = ai.injectors[ls.Claim.Issuer]
+	}
+	if injector == nil {
+		injector = ai.defaultInjector
+	}
+	if injector != nil {
+		err := injector(ctx, ls)
+		if err != nil {
+			ls.State = auth.StateFailed
+			ls.Err = err
+			ctx.Set(constants.CtxKeyLoginStatus, ls)
+		}
+	}
+	ctx.Next()
+}
