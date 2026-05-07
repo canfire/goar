@@ -16,6 +16,8 @@ import (
 
 const reqBodyMaxSize = 128
 
+// Logger 请求日志中间件，记录方法和响应码等信息。
+// whitelist 中可指定不记录日志的路径后缀（如健康检查接口）。
 func Logger(whitelist ...string) gin.HandlerFunc {
 	return func(ctx *gin.Context) {
 		reqid := ctx.GetString(constants.CtxKeyRequestID)

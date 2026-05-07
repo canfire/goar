@@ -9,6 +9,7 @@ import (
 	glogger "gorm.io/gorm/logger"
 )
 
+// GetGorm 返回适配 GORM 日志接口的 logger，名称对应日志配置中的 logger 名。
 func GetGorm(lgrName string) glogger.Interface {
 	lw := Get(lgrName)
 	return &gormLogger{l: lw.Desugar().WithOptions(zap.AddCallerSkip(2)).Sugar()}

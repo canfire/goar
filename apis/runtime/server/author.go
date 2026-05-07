@@ -11,14 +11,17 @@ type authInjectors struct {
 	defaultInjector auth.InjectorFunc
 }
 
+// AuthInject 为指定 issuer 注册认证注入函数。
 func (ai *authInjectors) AuthInject(issuer string, injector auth.InjectorFunc) {
 	ai.injectors[issuer] = injector
 }
 
+// Default 设置默认认证注入函数（issuer 未匹配时使用）。
 func (ai *authInjectors) Default(injector auth.InjectorFunc) {
 	ai.defaultInjector = injector
 }
 
+// Inject 根据请求的登录态执行对应的认证注入。
 func (ai *authInjectors) Inject(ctx *gin.Context) {
 	val, ok := ctx.Get(constants.CtxKeyLoginStatus)
 	if !ok {

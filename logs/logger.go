@@ -16,7 +16,10 @@ const (
 
 var logger *zap.SugaredLogger
 
+// With 返回带附加字段的 logger。
 func With(args ...interface{}) *zap.SugaredLogger { return logger.With(args...) }
+
+// Sync 刷新缓冲日志，确保所有日志都已写出。
 func Sync() error                                   { return logger.Sync() }
 
 func Debug(args ...interface{})  { logger.Debug(args...) }
@@ -75,6 +78,7 @@ func FatalContextw(ctx context.Context, msg string, keysAndValues ...interface{}
 	LoggerFromContext(ctx).Fatalw(msg, keysAndValues...)
 }
 
+// WithContextFields 向 context 写入带附加字段的 logger，供后续 LoggerFromContext 使用。
 func WithContextFields(ctx context.Context, fields ...interface{}) context.Context {
 	if ctx == nil {
 		ctx = context.Background()
@@ -92,6 +96,7 @@ func WithContextFields(ctx context.Context, fields ...interface{}) context.Conte
 	return context.WithValue(ctx, contextKeyLogger, l)
 }
 
+// WithContextLogger 将指定 logger 存入 context。
 func WithContextLogger(ctx context.Context, l *zap.SugaredLogger) context.Context {
 	if ctx == nil {
 		ctx = context.Background()
@@ -99,6 +104,7 @@ func WithContextLogger(ctx context.Context, l *zap.SugaredLogger) context.Contex
 	return context.WithValue(ctx, contextKeyLogger, l)
 }
 
+// SetContextFields 向 context 中的 logger 附加字段（也支持 *gin.Context）。
 func SetContextFields(ctx context.Context, fields ...interface{}) {
 	if gctx, ok := ctx.(*gin.Context); ok {
 		l := LoggerFromContext(ctx)
@@ -109,6 +115,7 @@ func SetContextFields(ctx context.Context, fields ...interface{}) {
 	ctx = WithContextFields(ctx, fields...)
 }
 
+// SetContextLogger 将指定 logger 存入 context（也支持 *gin.Context）。
 func SetContextLogger(ctx context.Context, l *zap.SugaredLogger) {
 	if gctx, ok := ctx.(*gin.Context); ok {
 		gctx.Set(string(contextKeyLogger), l)
@@ -117,6 +124,7 @@ func SetContextLogger(ctx context.Context, l *zap.SugaredLogger) {
 	ctx = WithContextLogger(ctx, l)
 }
 
+// LoggerFromContext 从 context 中提取 logger，未设置时返回全局默认 logger。
 func LoggerFromContext(ctx context.Context) *zap.SugaredLogger {
 	if ctx == nil {
 		return logger

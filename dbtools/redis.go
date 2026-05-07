@@ -1,4 +1,4 @@
-package redispool
+package dbtools
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 
 var stdRedis *redis.Client
 
+// InitRedisWithConfig 使用 RedisConfig 初始化 Redis 客户端并设为全局实例。
 func InitRedisWithConfig(cfg *config.RedisConfig) (*redis.Client, error) {
 	rds := redis.NewClient(&redis.Options{
 		Addr:     cfg.Addr,
@@ -24,6 +25,7 @@ func InitRedisWithConfig(cfg *config.RedisConfig) (*redis.Client, error) {
 	return rds, nil
 }
 
+// InitRedis 使用地址、密码、数据库编号初始化 Redis 客户端。
 func InitRedis(addr, password string, db int) (*redis.Client, error) {
 	return InitRedisWithConfig(&config.RedisConfig{
 		Addr:     addr,
@@ -32,6 +34,7 @@ func InitRedis(addr, password string, db int) (*redis.Client, error) {
 	})
 }
 
+// Redis 返回全局 Redis 客户端实例，未初始化时会 panic。
 func Redis() *redis.Client {
 	if stdRedis == nil {
 		panic("redis is nil, please call InitRedis first")

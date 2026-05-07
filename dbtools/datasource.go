@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/canfire/goar/logs"
 	"gorm.io/driver/mysql"
@@ -17,6 +18,14 @@ var (
 	dbsLocker sync.RWMutex
 )
 
+const (
+	defaultMaxOpenConns    = 25
+	defaultMaxIdleConns    = 10
+	defaultConnMaxLifetime = 5 * time.Minute
+)
+
+// InitDBConn 根据 URL 连接数据库并注册到全局连接池。
+// 支持的 scheme: mysql、sqlite/sqlite3。连接后自动配置连接池参数。
 func InitDBConn(name, dburl string) (*gorm.DB, error) {
 	dsn, err := url.Parse(dburl)
 	if err != nil {
@@ -46,6 +55,14 @@ func InitDBConn(name, dburl string) (*gorm.DB, error) {
 	}
 	logs.Infof("[init-db] open %s(%s) success", dsn.Scheme, name)
 
+	sqlDB, err := db.DB()
+	if err != nil {
+		return nil, fmt.Errorf("get underlying sql.DB failed: %s", err)
+	}
+	sqlDB.SetMaxOpenConns(defaultMaxOpenConns)
+	sqlDB.SetMaxIdleConns(defaultMaxIdleConns)
+	sqlDB.SetConnMaxLifetime(defaultConnMaxLifetime)
+
 	if name == "" {
 		name = "default"
 	}
@@ -55,6 +72,7 @@ func InitDBConn(name, dburl string) (*gorm.DB, error) {
 	return db, nil
 }
 
+// InitMutilDBConn 批量初始化多个数据库连接并为每个连接设置 GORM 日志。
 func InitMutilDBConn(dburls map[string]string) error {
 	for name, dburl := range dburls {
 		logs.Infof("[init-db] init db(%s) %s", name, dburl)
@@ -67,6 +85,7 @@ func InitMutilDBConn(dburls map[string]string) error {
 	return nil
 }
 
+// RegistryDB 将已有的 *gorm.DB 实例注册到连接池。重复注册会打印错误但不 panic。
 func RegistryDB(name string, db *gorm.DB) {
 	dbsLocker.Lock()
 	defer dbsLocker.Unlock()
@@ -78,6 +97,7 @@ func RegistryDB(name string, db *gorm.DB) {
 	logs.Infof("[init-db] registry db %s success", name)
 }
 
+// DB 返回指定名称的数据库连接。不存在时会 panic。
 func DB(name string) *gorm.DB {
 	dbsLocker.RLock()
 	db, ok := dbs[name]
@@ -88,6 +108,7 @@ func DB(name string) *gorm.DB {
 	return db
 }
 
+// DBExists 检查指定名称的数据库连接是否已注册。
 func DBExists(name string) bool {
 	dbsLocker.RLock()
 	defer dbsLocker.RUnlock()
@@ -95,12 +116,20 @@ func DBExists(name string) bool {
 	return ok
 }
 
+// Std 返回名为 "default" 的默认数据库连接。
 func Std() *gorm.DB  { return DB("default") }
+
+// Core 返回名为 "core" 的核心数据库连接。
 func Core() *gorm.DB { return DB("core") }
 
+// NormalizeMySQL 将 URL 格式的 MySQL 连接串转换为标准 DSN 格式。
 func NormalizeMySQL(u *url.URL) (string, error) {
 	user := u.User.Username()
 	pass, _ := u.User.Password()
+	pass, err := url.QueryUnescape(pass)
+	if err != nil {
+		return "", fmt.Errorf("decode password failed: %s", err)
+	}
 	host := u.Hostname()
 	port := u.Port()
 	if port == "" {

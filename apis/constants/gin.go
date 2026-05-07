@@ -1,5 +1,6 @@
 package constants
 
+// Gin Context 中使用的键常量。
 const (
 	CtxKeyRequestID = "reqid"
 	CtxKeyLogger    = "logger"

@@ -9,6 +9,7 @@ import (
 	"github.com/canfire/goar/config"
 )
 
+// CustomerHeader 中间件：设置请求 ID 和环境标识到响应头。
 func CustomerHeader() gin.HandlerFunc {
 	env := config.Conf().MainConf.Env
 	return func(ctx *gin.Context) {

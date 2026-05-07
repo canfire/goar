@@ -11,6 +11,7 @@ import (
 	"github.com/canfire/goar/config"
 )
 
+// ResponseMessage 以统一格式返回 API 响应（含 code、message、env、request_id）。
 func ResponseMessage(ctx *gin.Context, code uint32, msgs ...interface{}) {
 	msg := formatMessage(msgs...)
 	ctx.Set(constants.CtxKeyCode, int(code))
@@ -22,22 +23,27 @@ func ResponseMessage(ctx *gin.Context, code uint32, msgs ...interface{}) {
 	})
 }
 
+// Success 返回成功响应（code=0）。
 func Success(ctx *gin.Context, msgs ...interface{}) {
 	ResponseMessage(ctx, errcode.CodeOK, msgs...)
 }
 
+// BadRequest 返回 400 错误响应。
 func BadRequest(ctx *gin.Context, msgs ...interface{}) {
 	ResponseMessage(ctx, errcode.ErrCode_BadRequest, msgs...)
 }
 
+// InternalError 返回 500 错误响应。
 func InternalError(ctx *gin.Context, msgs ...interface{}) {
 	ResponseMessage(ctx, errcode.ErrCode_InternalError, msgs...)
 }
 
+// BadRequestWithCode 返回指定错误码的 400 响应。
 func BadRequestWithCode(ctx *gin.Context, code uint32, msgs ...interface{}) {
 	ResponseMessage(ctx, code, msgs...)
 }
 
+// InternalErrorWithCode 返回指定错误码的 500 响应。
 func InternalErrorWithCode(ctx *gin.Context, code uint32, msgs ...interface{}) {
 	ResponseMessage(ctx, code, msgs...)
 }

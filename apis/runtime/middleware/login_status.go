@@ -7,6 +7,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/gin-gonic/gin"
 	"github.com/canfire/goar/apis/constants"
+	"github.com/canfire/goar/apis/errcode"
 	"github.com/canfire/goar/apis/runtime/auth"
 	"github.com/canfire/goar/logs"
 )
@@ -63,12 +64,12 @@ func LoginStatus() gin.HandlerFunc {
 func AuthMiddleWare(ctx *gin.Context) {
 	val, ok := ctx.Get(constants.CtxKeyLoginStatus)
 	if !ok {
-		ctx.AbortWithStatusJSON(401, gin.H{"code": 401, "message": "unauthorized"})
+		ctx.AbortWithStatusJSON(errcode.ErrCode_Unauthorized, gin.H{"code": errcode.ErrCode_Unauthorized, "message": "unauthorized"})
 		return
 	}
 	ls, ok := val.(*auth.LoginStatus)
 	if !ok || ls.State != auth.StateSucc {
-		ctx.AbortWithStatusJSON(401, gin.H{"code": 401, "message": "unauthorized"})
+		ctx.AbortWithStatusJSON(errcode.ErrCode_Unauthorized, gin.H{"code": errcode.ErrCode_Unauthorized, "message": "unauthorized"})
 		return
 	}
 	ctx.Next()
@@ -77,12 +78,12 @@ func AuthMiddleWare(ctx *gin.Context) {
 func AuthMiddleWareEmployee(ctx *gin.Context) {
 	val, ok := ctx.Get(constants.CtxKeyLoginStatus)
 	if !ok {
-		ctx.AbortWithStatusJSON(401, gin.H{"code": 401, "message": "unauthorized"})
+		ctx.AbortWithStatusJSON(errcode.ErrCode_Unauthorized, gin.H{"code": errcode.ErrCode_Unauthorized, "message": "unauthorized"})
 		return
 	}
 	ls, ok := val.(*auth.LoginStatus)
 	if !ok || ls.State != auth.StateSucc || ls.Role != auth.RoleEmployee {
-		ctx.AbortWithStatusJSON(401, gin.H{"code": 401, "message": "unauthorized"})
+		ctx.AbortWithStatusJSON(errcode.ErrCode_Unauthorized, gin.H{"code": errcode.ErrCode_Unauthorized, "message": "unauthorized"})
 		return
 	}
 	ctx.Next()

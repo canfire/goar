@@ -8,8 +8,10 @@ import (
 )
 
 const (
+	// DefaultPageSize 默认每页条数。
 	DefaultPageSize = 10
-	PageMaxCount    = 150
+	// PageMaxCount 单页最大条数。
+	PageMaxCount = 150
 )
 
 var earliestTime = time.Date(2015, time.December, 0, 0, 0, 0, 0, time.Local).Unix()
@@ -22,6 +24,7 @@ type allowFilterFielder interface {
 	AllowFilterFields() []string
 }
 
+// PageQuery 分页查询参数。
 type PageQuery struct {
 	Offset    int       `json:",omitempty"`
 	Limit     int       `json:",omitempty"`
@@ -37,12 +40,14 @@ type PageQuery struct {
 	Uin        uint `json:"-"`
 }
 
+// Filter 查询过滤器，支持精确匹配和模糊匹配。
 type Filter struct {
 	Field      string
 	Value      []string
 	ExactMatch bool
 }
 
+// Fill 设置分页默认值（来自 HTTP 请求参数）。
 func (p *PageQuery) Fill(req *http.Request) {
 	if p.Offset <= 0 {
 		p.Offset = 0
@@ -55,6 +60,7 @@ func (p *PageQuery) Fill(req *http.Request) {
 	}
 }
 
+// IsValite 校验分页参数，并检查排序和过滤字段是否在白名单中。
 func (p PageQuery) IsValite(allower interface{}) error {
 	if p.Offset < 0 {
 		return fmt.Errorf("offset is invalid, %v", p.Offset)
@@ -92,6 +98,7 @@ func (p PageQuery) IsValite(allower interface{}) error {
 	return nil
 }
 
+// QueryResponse 分页查询响应。
 type QueryResponse struct {
 	Total  int64 `json:"total"`
 	Offset int   `json:"offset"`

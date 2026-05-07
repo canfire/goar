@@ -5,6 +5,7 @@ import (
 	"github.com/canfire/goar/apis/constants"
 )
 
+// AcceptLanguage 中间件：从请求头中提取 Accept-Language 存入上下文。
 func AcceptLanguage() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		acceptLang := c.Request.Header.Get("Accept-Language")

@@ -25,6 +25,7 @@ func defaultHandleRecovery(c *gin.Context, _ any) {
 	grt.InternalError(c, "server error, please try again later")
 }
 
+// Recovery panic 恢复中间件，防止单个请求崩溃影响整个进程。
 func Recovery() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		defer func() {

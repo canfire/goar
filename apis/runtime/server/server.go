@@ -13,12 +13,16 @@ import (
 )
 
 const (
+	// PrefixAPIV1 v1 API 前缀。
 	PrefixAPIV1      = "/v1/"
+	// PrefixAPIDefault 默认 API 前缀。
 	PrefixAPIDefault = "/v1/"
 )
 
+// MethodFunc Gin 路由注册方法类型（如 GET、POST）。
 type MethodFunc func(relativePath string, handlers ...gin.HandlerFunc) gin.IRoutes
 
+// Router 封装 Gin 路由引擎，支持多前缀注册和认证注入。
 type Router struct {
 	eng      *gin.Engine
 	l        net.Listener
@@ -33,8 +37,10 @@ type Router struct {
 	*authInjectors
 }
 
+// RouterOption Router 配置选项。
 type RouterOption func(*Router)
 
+// WithPrefixes 设置额外的路由前缀（去重后合并）。
 func WithPrefixes(prefixes []string) RouterOption {
 	return func(svr *Router) {
 		if svr == nil {
@@ -56,12 +62,14 @@ func WithPrefixes(prefixes []string) RouterOption {
 	}
 }
 
+// WithMiddleware 添加全局中间件。
 func WithMiddleware(middleware ...gin.HandlerFunc) RouterOption {
 	return func(svr *Router) {
 		svr.eng.Use(middleware...)
 	}
 }
 
+// NewRouter 创建 Router 实例，默认启用 CORS、日志、Recovery、登录态等中间件。
 func NewRouter(apiPrefix string, opts ...RouterOption) *Router {
 	if apiPrefix == "" {
 		apiPrefix = PrefixAPIDefault
@@ -96,6 +104,7 @@ func NewRouter(apiPrefix string, opts ...RouterOption) *Router {
 	return svr
 }
 
+// Run 在指定 Listener 上启动 HTTP 服务，goroutine 中运行。
 func (svr *Router) Run(l net.Listener) error {
 	svr.l = l
 	go func() {
@@ -107,6 +116,7 @@ func (svr *Router) Run(l net.Listener) error {
 	return nil
 }
 
+// GinEngine 返回内部的 Gin 引擎。
 func (svr *Router) GinEngine() *gin.Engine { return svr.eng }
 
 func (svr *Router) router() {
@@ -122,43 +132,54 @@ func (svr *Router) router() {
 	})
 }
 
+// Any 注册所有 HTTP 方法匹配的路由。
 func (svr *Router) Any(action string, hdrs ...interface{}) {
 	svr.routerMap[action] = nil
 	for _, pg := range svr.routeGroups {
-		P(pg.Any, action, hdrs...)
+		registerRoute(pg.Any, action, hdrs...)
 	}
 }
 
-func (svr *Router) P(action string, hdrs ...interface{}) {
+// Post 注册 POST 路由。
+func (svr *Router) Post(action string, hdrs ...interface{}) {
 	svr.routerMap[action] = nil
 	for _, pg := range svr.routeGroups {
-		P(pg.POST, action, hdrs...)
+		registerRoute(pg.POST, action, hdrs...)
 	}
 }
 
+// P 已废弃，请使用 Post。
+func (svr *Router) P(action string, hdrs ...interface{}) {
+	svr.Post(action, hdrs...)
+}
+
+// G 注册 GET 路由。
 func (svr *Router) G(action string, hdrs ...interface{}) {
 	svr.routerMap[action] = nil
 	for _, pg := range svr.routeGroups {
-		P(pg.GET, action, hdrs...)
+		registerRoute(pg.GET, action, hdrs...)
 	}
 }
 
+// PRequireLogin 注册需要登录的 POST 路由。
 func (svr *Router) PRequireLogin(action string, hdrs ...interface{}) {
 	newhdrs := append([]interface{}{middleware.AuthMiddleWare}, hdrs...)
-	svr.P(action, newhdrs...)
+	svr.Post(action, newhdrs...)
 }
 
+// PRequireEmployee 注册需要员工权限的 POST 路由。
 func (svr *Router) PRequireEmployee(action string, hdrs ...interface{}) {
 	newhdrs := append([]interface{}{middleware.AuthMiddleWareEmployee}, hdrs...)
-	svr.P(action, newhdrs...)
+	svr.Post(action, newhdrs...)
 }
 
+// GRequireLogin 注册需要登录的 GET 路由。
 func (svr *Router) GRequireLogin(action string, hdrs ...interface{}) {
 	newhdrs := append([]interface{}{middleware.AuthMiddleWare}, hdrs...)
 	svr.G(action, newhdrs...)
 }
 
-func P(mf MethodFunc, action string, hdrs ...interface{}) {
+func registerRoute(mf MethodFunc, action string, hdrs ...interface{}) {
 	ginhdrs := make([]gin.HandlerFunc, 0, len(hdrs))
 	for _, hdr := range hdrs {
 		if hf, ok := hdr.(func(*gin.Context)); ok {

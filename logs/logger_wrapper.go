@@ -60,6 +60,7 @@ func init() {
 	loggersLock.Unlock()
 }
 
+// Get 获取指定名称的 SugaredLogger。不存在时返回以该名称命名的默认 logger。
 func Get(lgr string) *zap.SugaredLogger {
 	loggersLock.RLock()
 	defer loggersLock.RUnlock()
@@ -73,6 +74,7 @@ func Get(lgr string) *zap.SugaredLogger {
 	return lw.logger
 }
 
+// ReloadConfig 重新加载日志配置。会更新所有日志器并替换全局默认 logger。
 func ReloadConfig(module string, cfg config.LogsConfig) error {
 	loggersLock.Lock()
 	defer loggersLock.Unlock()
@@ -87,9 +89,13 @@ func ReloadConfig(module string, cfg config.LogsConfig) error {
 	return nil
 }
 
+// Desugar 返回底层 *zap.Logger。
 func Desugar() *zap.Logger { return logger.Desugar() }
+
+// Named 返回以 name 命名的子 logger。
 func Named(name string) *zap.SugaredLogger { return logger.Named(name) }
 
+// RequestLogger 返回 access 日志器中以 reqid 命名的 logger。
 func RequestLogger(reqid string) *zap.SugaredLogger {
 	return Get("access").Named(reqid)
 }
@@ -146,6 +152,7 @@ func getLoggerEncoder(edr string) zapcore.Encoder {
 	return zapcore.NewJSONEncoder(stdcfg)
 }
 
+// SetLevel 设置全局日志级别（仅影响标准输出）。
 func SetLevel(lvl zapcore.Level) {
 	core := zapcore.NewTee(zapcore.NewCore(
 		zapcore.NewJSONEncoder(stdcfg),
@@ -154,6 +161,7 @@ func SetLevel(lvl zapcore.Level) {
 	logger = zap.New(core, zap.AddCaller(), zap.AddCallerSkip(1)).Sugar()
 }
 
+// Close 关闭所有日志 Writer（如日志文件轮转）。
 func Close() {
 	for _, c := range closerList {
 		c.Close()
