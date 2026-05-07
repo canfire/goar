@@ -2,16 +2,17 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"reflect"
 
-	"github.com/gin-gonic/gin"
 	"github.com/canfire/goar/apis/apiobj"
 	"github.com/canfire/goar/apis/constants"
 	"github.com/canfire/goar/apis/errcode"
 	grt "github.com/canfire/goar/apis/runtime"
 	"github.com/canfire/goar/config"
 	"github.com/canfire/goar/logs"
+	"github.com/gin-gonic/gin"
 )
 
 func transAPI(hdr interface{}) gin.HandlerFunc {
@@ -21,12 +22,12 @@ func transAPI(hdr interface{}) gin.HandlerFunc {
 		case reflect.Func:
 			if hdrType.NumIn() != 3 {
 				logs.Error("invalid handler params number.", hdrType.NumIn())
-				grt.InternalError(ctx, "invalid handler params number. %T %v", hdr, hdrType.NumIn())
+				grt.InternalError(ctx, fmt.Sprintf("invalid handler params number. %T %v", hdr, hdrType.NumIn()))
 				return
 			}
 			if hdrType.NumOut() > 1 {
 				logs.Error("invalid handler returns number.")
-				grt.InternalError(ctx, "invalid handler returns number. %T %v", hdr, hdrType.NumOut())
+				grt.InternalError(ctx, fmt.Sprintf("invalid handler returns number. %T %v", hdr, hdrType.NumOut()))
 				return
 			}
 
@@ -37,7 +38,7 @@ func transAPI(hdr interface{}) gin.HandlerFunc {
 				err := json.NewDecoder(ctx.Request.Body).Decode(in)
 				if err != nil {
 					logs.Errorf("decode request failed, %s", err)
-					grt.BadRequest(ctx, "decode request failed, %s", err)
+					grt.BadRequest(ctx, fmt.Sprintf("decode request failed, %s", err))
 					return
 				}
 			}
@@ -53,12 +54,12 @@ func transAPI(hdr interface{}) gin.HandlerFunc {
 					err, ok := retVal.(error)
 					if !ok {
 						logs.Errorf("invalid handler returns type: %T", retVal)
-						grt.InternalError(ctx, "invalid handler returns type: %T", retVal)
+						grt.InternalError(ctx, fmt.Sprintf("invalid handler returns type: %T", retVal))
 						return
 					}
 					if err != nil {
 						logs.Errorf("handler return error: %s", err)
-						grt.InternalError(ctx, "handler return error %T %s", retVal, err)
+						grt.InternalError(ctx, fmt.Sprintf("handler return error %T %s", retVal, err))
 						return
 					}
 				}
@@ -74,7 +75,7 @@ func transAPI(hdr interface{}) gin.HandlerFunc {
 
 		default:
 			logs.Error("failed hdrType")
-			grt.BadRequest(ctx, "failed hdrType %T", hdr)
+			grt.BadRequest(ctx, fmt.Sprintf("failed hdrType %T", hdr))
 			return
 		}
 	}
