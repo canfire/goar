@@ -135,3 +135,23 @@ type RedisConfig struct {
 	Password string `yaml:"password" json:"password"`
 	DB       int    `yaml:"db" json:"db"`
 }
+
+// PgConfig PostgreSQL 连接配置。
+type PgConfig struct {
+	Host     string `yaml:"host"`
+	Port     int    `yaml:"port"`
+	Username string `yaml:"username"`
+	Password string `yaml:"password"`
+	Database string `yaml:"database"`
+	SSLMode  string `yaml:"sslmode"`
+}
+
+// BuildDSN 根据配置生成 PostgreSQL DSN（key=value 格式）。
+func (cfg *PgConfig) BuildDSN() string {
+	dsn := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s",
+		cfg.Host, cfg.Port, cfg.Username, cfg.Password, cfg.Database)
+	if cfg.SSLMode != "" {
+		dsn += " sslmode=" + cfg.SSLMode
+	}
+	return dsn
+}

@@ -9,6 +9,7 @@ import (
 
 	"github.com/canfire/goar/logs"
 	"gorm.io/driver/mysql"
+	"gorm.io/driver/postgres"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 )
@@ -25,7 +26,7 @@ const (
 )
 
 // InitDBConn 根据 URL 连接数据库并注册到全局连接池。
-// 支持的 scheme: mysql、sqlite/sqlite3。连接后自动配置连接池参数。
+// 支持的 scheme: mysql、postgres/postgresql、sqlite/sqlite3。连接后自动配置连接池参数。
 func InitDBConn(name, dburl string) (*gorm.DB, error) {
 	dsn, err := url.Parse(dburl)
 	if err != nil {
@@ -40,6 +41,12 @@ func InitDBConn(name, dburl string) (*gorm.DB, error) {
 			return nil, err
 		}
 		db, err = gorm.Open(mysql.Open(uri), &gorm.Config{CreateBatchSize: 200})
+	case "postgres", "postgresql":
+		uri, err := NormalizePostgres(dsn)
+		if err != nil {
+			return nil, err
+		}
+		db, err = gorm.Open(postgres.Open(uri), &gorm.Config{CreateBatchSize: 200})
 	case "sqlite", "sqlite3":
 		dbPath := strings.TrimPrefix(dsn.Path, "/")
 		if dbPath == "" {
@@ -141,4 +148,36 @@ func NormalizeMySQL(u *url.URL) (string, error) {
 		query = "?" + query
 	}
 	return fmt.Sprintf("%s:%s@tcp(%s:%s)/%s%s", user, pass, host, port, db, query), nil
+}
+
+// NormalizePostgres 将 URL 格式的 PostgreSQL 连接串转换为 key=value DSN 格式。
+// 输入: postgres://user:pass@host:5432/dbname?sslmode=disable
+// 输出: host=host port=5432 user=user password=pass dbname=dbname sslmode=disable
+func NormalizePostgres(u *url.URL) (string, error) {
+	user := u.User.Username()
+	pass, _ := u.User.Password()
+	pass, err := url.QueryUnescape(pass)
+	if err != nil {
+		return "", fmt.Errorf("decode password failed: %s", err)
+	}
+	host := u.Hostname()
+	port := u.Port()
+	if port == "" {
+		port = "5432"
+	}
+	db := strings.TrimPrefix(u.Path, "/")
+
+	params := []string{
+		fmt.Sprintf("host=%s", host),
+		fmt.Sprintf("port=%s", port),
+		fmt.Sprintf("user=%s", user),
+		fmt.Sprintf("password=%s", pass),
+		fmt.Sprintf("dbname=%s", db),
+	}
+	for k, v := range u.Query() {
+		if len(v) > 0 {
+			params = append(params, fmt.Sprintf("%s=%s", k, v[0]))
+		}
+	}
+	return strings.Join(params, " "), nil
 }

@@ -1,20 +1,24 @@
 package server
 
 import (
+	"fmt"
 	"net"
 	"net/http"
+	"strings"
 
-	"github.com/gin-gonic/gin"
 	"github.com/canfire/goar/apis/runtime/auth"
 	"github.com/canfire/goar/apis/runtime/middleware"
 	"github.com/canfire/goar/config"
 	"github.com/canfire/goar/lifecycle"
 	"github.com/canfire/goar/logs"
+	"github.com/gin-gonic/gin"
+	swaggerFiles "github.com/swaggo/files"
+	ginSwagger "github.com/swaggo/gin-swagger"
 )
 
 const (
 	// PrefixAPIV1 v1 API 前缀。
-	PrefixAPIV1      = "/v1/"
+	PrefixAPIV1 = "/v1/"
 	// PrefixAPIDefault 默认 API 前缀。
 	PrefixAPIDefault = "/v1/"
 )
@@ -197,4 +201,51 @@ func registerRoute(mf MethodFunc, action string, hdrs ...interface{}) {
 		}
 	}
 	mf(action, ginhdrs...)
+}
+
+// ListAllRouters 列出所有路由
+func (svr *Router) ListAllRouters() {
+	rts := svr.eng.Routes()
+	for _, rt := range rts {
+		if strings.HasPrefix(rt.Path, PrefixAPIDefault) {
+			cmd := strings.TrimPrefix(rt.Path, PrefixAPIDefault)
+			logs.Infof("%v", cmd)
+		}
+	}
+}
+
+func (svr *Router) HandleDoc(model string) {
+	for _, pg := range svr.routeGroups {
+		pg.GET(model+".docs/*any", ginSwagger.WrapHandler(swaggerFiles.Handler, ginSwagger.InstanceName(model)))
+		pg.GET(model+".redocs", ReDocHandler(model, fmt.Sprintf("%s%s.docs/doc.json", pg.BasePath(), model)))
+	}
+}
+
+// ReDocHandler 生成 ReDoc 文档页面的 ReDocHandler
+// appName: 应用名称，如 "demoapp"
+// swaggerURL: Swagger JSON 的 URL，如 "/v1/demoapp.docs/doc.json"
+func ReDocHandler(appName, swaggerURL string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		html := fmt.Sprintf(`<!DOCTYPE html>
+<html>
+<head>
+	<title>%s API Documentation</title>
+	<meta charset="utf-8"/>
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<style>
+		body {
+			margin: 0;
+			padding: 0;
+		}
+	</style>
+</head>
+<body>
+	<redoc spec-url='%s'></redoc>
+	<script src="https://cdn.redoc.ly/redoc/latest/bundles/redoc.standalone.js"></script>
+</body>
+</html>`, appName, swaggerURL)
+
+		c.Header("Content-Type", "text/html; charset=utf-8")
+		c.String(http.StatusOK, html)
+	}
 }
