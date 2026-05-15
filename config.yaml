@@ -1,0 +1,18 @@
+main:
+  app: simple-learn
+  http_addr: ":8080"
+  env: dev
+  database_conns:
+    default: "sqlite:///data/simple-learn.db"
+  redis:
+    addr: ""
+  jwt:
+    secret: "dev-jwt-secret-change-in-production"
+    expire: 720h
+
+logger:
+  default:
+    - writer: console
+  access:
+    - writer: console
+      encoder: access

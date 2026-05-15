@@ -15,6 +15,14 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// WrapHandler 将类型安全的 handler 函数适配为 gin.HandlerFunc.
+//
+// handler 签名: func(ctx *gin.Context, req *ReqType, resp *RespType) error
+// 框架自动完成 JSON 解码请求体、调用 handler、填充 BaseResponse、JSON 编码响应.
+func WrapHandler(hdr interface{}) gin.HandlerFunc {
+	return transAPI(hdr)
+}
+
 func transAPI(hdr interface{}) gin.HandlerFunc {
 	return func(ctx *gin.Context) {
 		hdrType := reflect.TypeOf(hdr)
